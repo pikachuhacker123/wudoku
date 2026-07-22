@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WUDOKU 🪵</title>
+  <style>
+    :root {
+      --bg-color: #3e2723;
+      --board-bg: #5d4037;
+      --grid-bg: #8d6e63;
+      --cell-empty: #a1887f;
+      --wood-dark: #4e342e;
+      --wood-block: #d7ccc8;
+      --wood-accent: #bcaaa4;
+      --accent-gold: #ffb300;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: radial-gradient(circle, #5d4037 0%, #271c19 100%);
+      color: #fff8e1;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    h1 {
+      margin: 10px 0;
+      font-size: 2.8rem;
+      letter-spacing: 4px;
+      color: #ffe082;
+      text-shadow: 2px 3px 0px #3e2723, 4px 5px 8px rgba(0,0,0,0.6);
+    }
+
+    .score-container {
+      font-size: 1.4rem;
+      margin-bottom: 15px;
+      background: var(--wood-dark);
+      padding: 8px 24px;
+      border-radius: 20px;
+      border: 2px solid #8d6e63;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.5), 0 4px 6px rgba(0,0,0,0.3);
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 3px;
+      background: var(--board-bg);
+      padding: 10px;
+      border-radius: 12px;
+      border: 6px solid var(--wood-dark);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.7), inset 0 0 15px rgba(0,0,0,0.5);
+      width: 100%;
+      max-width: 380px;
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      background-color: var(--cell-empty);
+      border-radius: 4px;
+      box-shadow: inset 1px 1px 3px rgba(0,0,0,0.4);
+      transition: background-color 0.15s ease;
+    }
+
+    /* Standard 3x3 Block-Gitter Optik */
+    .cell.subgrid-alt {
+      background-color: #8d6e63;
+    }
+
+    .cell.filled {
+      background: linear-gradient(135deg, #d7ccc8 0%, #a1887f 100%);
+      border: 1px solid #efebe9;
+      box-shadow: 1px 2px 4px rgba(0,0,0,0.4), inset 1px 1px 1px rgba(255,255,255,0.8);
+    }
+
+    .cell.hover {
+      background-color: #ffe082 !important;
+      opacity: 0.7;
+    }
+
+    .pieces-container {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      width: 100%;
+      max-width: 380px;
+      margin-top: 25px;
+      min-height: 110px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .piece-preview {
+      display: grid;
+      gap: 2px;
+      cursor: grab;
+      padding: 5px;
+      border-radius: 6px;
+      transition: transform 0.1s ease;
+    }
+
+    .piece-preview:active {
+      cursor: grabbing;
+      transform: scale(1.05);
+    }
+
+    .preview-cell {
+      width: 22px;
+      height: 22px;
+      border-radius: 3px;
+    }
+
+    .preview-cell.active {
+      background: linear-gradient(135deg, #d7ccc8 0%, #a1887f 100%);
+      border: 1px solid #efebe9;
+      box-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+    }
+
+    .btn-restart {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 1rem;
+      font-weight: bold;
+      background: #8d6e63;
+      color: #fff8e1;
+      border: 2px solid #3e2723;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      transition: background 0.2s;
+    }
+
+    .btn-restart:hover {
+      background: #a1887f;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>WUDOKU 🪵</h1>
+
+  <div class="score-container">
+    Punkte: <span id="score">0</span>
+  </div>
+
+  <div id="board"></div>
+
+  <div class="pieces-container" id="pieces"></div>
+
+  <button class="btn-restart" onclick="initGame()">Neues Spiel 🔄</button>
+
+  <script>
+    const BOARD_SIZE = 9;
+    let board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
+    let score = 0;
+    let selectedPieceIndex = null;
+    let currentPieces = [null, null, null];
+
+    const SHAPES = [
+      [[1]], // 1x1
+      [[1, 1]], // 1x2 horizontal
+      [[1], [1]], // 2x1 vertikal
+      [[1, 1, 1]], // 1x3
+      [[1], [1], [1]], // 3x1
+      [[1, 1], [1, 1]], // 2x2 Quadrat
+      [[1, 1, 1], [0, 1, 0]], // T-Form
+      [[1, 0], [1, 0], [1, 1]], // L-Form
+      [[1, 1, 1], [1, 1, 1], [1, 1, 1]] // 3x3
+    ];
+
+    function initGame() {
+      board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(0));
+      score = 0;
+      updateScore(0);
+      createBoard();
+      generatePieces();
+    }
+
+    function createBoard() {
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const cell = document.createElement('div');
+          cell.classList.add('cell');
+          
+          // Wechselnde Farben für 3x3 Subgrids wie bei Sudoku
+          const subgridRow = Math.floor(r / 3);
+          const subgridCol = Math.floor(c / 3);
+          if ((subgridRow + subgridCol) % 2 === 1) {
+            cell.classList.add('subgrid-alt');
+          }
+
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+          
+          cell.addEventListener('mouseenter', () => handleHover(r, c));
+          cell.addEventListener('mouseleave', clearHover);
+          cell.addEventListener('click', () => handlePlace(r, c));
+
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function renderBoard() {
+      const cells = document.querySelectorAll('#board .cell');
+      cells.forEach(cell => {
+        const r = parseInt(cell.dataset.row);
+        const c = parseInt(cell.dataset.col);
+        if (board[r][c] === 1) {
+          cell.classList.add('filled');
+        } else {
+          cell.classList.remove('filled');
+        }
+      });
+    }
+
+    function generatePieces() {
+      const container = document.getElementById('pieces');
+      container.innerHTML = '';
+      currentPieces = [];
+
+      for (let i = 0; i < 3; i++) {
+        const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+        currentPieces.push(shape);
+        renderPiecePreview(shape, i);
+      }
+    }
+
+    function renderPiecePreview(shape, index) {
+      const container = document.getElementById('pieces');
+      const wrapper = document.createElement('div');
+      wrapper.classList.add('piece-preview');
+      wrapper.style.gridTemplateColumns = `repeat(${shape[0].length}, 22px)`;
+      wrapper.dataset.index = index;
+
+      shape.forEach(row => {
+        row.forEach(val => {
+          const cell = document.createElement('div');
+          cell.classList.add('preview-cell');
+          if (val === 1) cell.classList.add('active');
+          wrapper.appendChild(cell);
+        });
+      });
+
+      wrapper.addEventListener('click', () => {
+        document.querySelectorAll('.piece-preview').forEach(p => p.style.outline = 'none');
+        selectedPieceIndex = index;
+        wrapper.style.outline = '2px solid #ffe082';
+      });
+
+      container.appendChild(wrapper);
+    }
+
+    function canPlace(shape, startR, startC) {
+      for (let r = 0; r < shape.length; r++) {
+        for (let c = 0; c < shape[r].length; c++) {
+          if (shape[r][c] === 1) {
+            const targetR = startR + r;
+            const targetC = startC + c;
+            if (targetR >= BOARD_SIZE || targetC >= BOARD_SIZE || board[targetR][targetC] === 1) {
+              return false;
+            }
+          }
+        }
+      }
+      return true;
+    }
+
+    function handleHover(r, c) {
+      if (selectedPieceIndex === null || !currentPieces[selectedPieceIndex]) return;
+      clearHover();
+      const shape = currentPieces[selectedPieceIndex];
+      
+      if (canPlace(shape, r, c)) {
+        for (let pr = 0; pr < shape.length; pr++) {
+          for (let pc = 0; pc < shape[pr].length; pc++) {
+            if (shape[pr][pc] === 1) {
+              const cell = document.querySelector(`[data-row="${r + pr}"][data-col="${c + pc}"]`);
+              if (cell) cell.classList.add('hover');
+            }
+          }
+        }
+      }
+    }
+
+    function clearHover() {
+      document.querySelectorAll('.cell.hover').forEach(c => c.classList.remove('hover'));
+    }
+
+    function handlePlace(r, c) {
+      if (selectedPieceIndex === null || !currentPieces[selectedPieceIndex]) return;
+      const shape = currentPieces[selectedPieceIndex];
+
+      if (canPlace(shape, r, c)) {
+        let placedBlocks = 0;
+        for (let pr = 0; pr < shape.length; pr++) {
+          for (let pc = 0; pc < shape[pr].length; pc++) {
+            if (shape[pr][pc] === 1) {
+              board[r + pr][c + pc] = 1;
+              placedBlocks++;
+            }
+          }
+        }
+
+        updateScore(placedBlocks);
+        currentPieces[selectedPieceIndex] = null;
+        const previews = document.querySelectorAll('.piece-preview');
+        if (previews[selectedPieceIndex]) {
+          previews[selectedPieceIndex].style.visibility = 'hidden';
+        }
+        selectedPieceIndex = null;
+
+        clearHover();
+        checkLines();
+        renderBoard();
+
+        if (currentPieces.every(p => p === null)) {
+          generatePieces();
+        }
+      }
+    }
+
+    function checkLines() {
+      let rowsToClear = [];
+      let colsToClear = [];
+
+      // Reichen prüfen
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        if (board[r].every(val => val === 1)) rowsToClear.push(r);
+      }
+
+      // Spalten prüfen
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        let full = true;
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          if (board[r][c] === 0) { full = false; break; }
+        }
+        if (full) colsToClear.push(c);
+      }
+
+      // Zeilen leeren
+      rowsToClear.forEach(r => {
+        for (let c = 0; c < BOARD_SIZE; c++) board[r][c] = 0;
+      });
+
+      // Spalten leeren
+      colsToClear.forEach(c => {
+        for (let r = 0; r < BOARD_SIZE; r++) board[r][c] = 0;
+      });
+
+      const totalCleared = rowsToClear.length + colsToClear.length;
+      if (totalCleared > 0) {
+        updateScore(totalCleared * 10);
+      }
+    }
+
+    function updateScore(points) {
+      score += points;
+      document.getElementById('score').innerText = score;
+    }
+
+    // Spiel starten
+    initGame();
+  </script>
+</body>
+</html>
